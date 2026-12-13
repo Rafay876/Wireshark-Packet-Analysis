@@ -1,6 +1,6 @@
 # Packet Analysis Using Wireshark
 
-Lab report capturing and reading five common protocols (ICMP, DNS, HTTP, TCP, TLS, DHCP and ARP) in Wireshark on Windows, using the command prompt to generate the traffic. Each step has the command, the Wireshark filter, the screenshots and what they show.
+Lab report capturing and reading five common protocols (ICMP, DNS, HTTP, TCP, TLS, DHCP, ARP and a plain-HTTP login) in Wireshark on Windows, using the command prompt to generate the traffic. Each step has the command, the Wireshark filter, the screenshots and what they show.
 
 A Word version of the report is in [`Packet Analysis Using Wireshark redacted.docx`](<Packet Analysis Using Wireshark redacted.docx>).
 
@@ -150,8 +150,23 @@ Command: `arp -d *` then `ping <router IP>`
 
 *The ARP reply: Opcode 2 (reply). The router, as the sender, now supplies its own MAC address in answer, and the target is the client that asked.*
 
+## 8. HTTP login
+
+When a login form is submitted over plain HTTP, the browser sends the username and password in the body of a POST request with no encryption, so anyone who can capture the traffic can read them. This demo runs only on the local machine (login_demo.py on 127.0.0.1:8080) and uses fake credentials.
+
+Command: `python login_demo.py`, then open `http://127.0.0.1:8080` and log in with fake details
+
+![login page](images/27-login-page.png)
+
+*The demo login page in the browser, served over plain HTTP. The password field shows dots, but that only hides it on screen, not on the network.*
+
+![login wireshark](images/28-login-wireshark.png)
+
+*Filter: http.request.method == POST, captured on the loopback interface (traffic that stays on the PC), so source and destination are both 127.0.0.1. Packet 30 is the POST /login request. The HTML Form URL Encoded section shows username = testuser and password = password1234 in readable text, because nothing encrypts it. Over HTTPS the same request would appear only as encrypted TLS Application Data.*
+
 ## Key takeaways
 
+- Anything sent over plain HTTP, including a login password, is readable by anyone who can capture the traffic. HTTPS (TLS) encrypts it, which is why logins must use HTTPS.
 - DHCP gives a device its IP address, subnet mask, gateway and DNS server through the four-step DORA exchange, using broadcasts because the client has no address yet.
 - ARP maps an IP address to a MAC address on the local network: a broadcast question ("who has this IP?") and a direct answer ("it's at this MAC").
 - ICMP checks reachability and latency, and the TTL shows how many hops a packet has left.
