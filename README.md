@@ -1,6 +1,6 @@
 # Packet Analysis Using Wireshark
 
-Lab report capturing and reading five common protocols (ICMP, DNS, HTTP, TCP and TLS) in Wireshark on Windows, using the command prompt to generate the traffic. Each step has the command, the Wireshark filter, the screenshots and what they show.
+Lab report capturing and reading five common protocols (ICMP, DNS, HTTP, TCP, TLS, DHCP and ARP) in Wireshark on Windows, using the command prompt to generate the traffic. Each step has the command, the Wireshark filter, the screenshots and what they show.
 
 A Word version of the report is in [`Packet Analysis Using Wireshark redacted.docx`](<Packet Analysis Using Wireshark redacted.docx>).
 
@@ -98,8 +98,62 @@ Command: `curl -4 -vI https://example.com`
 
 *The Server Hello: the server picked TLS_AES_256_GCM_SHA384, and the supported_versions extension confirms TLS 1.3. It also sends its key share (x25519) for the key exchange. The Change Cipher Spec record is a compatibility leftover, and from here the traffic is encrypted.*
 
+## 6. DHCP
+
+DHCP is how a device gets its network settings (IP address, subnet mask, default gateway and DNS servers) when it joins a network. The exchange has four steps, known as DORA: Discover, Offer, Request, Acknowledge.
+
+Command: `ipconfig /release` then `ipconfig /renew` (run as administrator)
+
+![dhcp ipconfig release](images/17-dhcp-ipconfig-release.png)
+
+*ipconfig /release gives up the current lease: the Wi-Fi adapter's IPv4 address is gone from the output. IPv6 addresses and local IPs are redacted.*
+
+![dhcp ipconfig renew](images/18-dhcp-ipconfig-renew.png)
+
+*ipconfig /renew asks the DHCP server for a new lease. The Wi-Fi adapter has an IPv4 address again, a subnet mask of 255.255.255.0 and the router as its default gateway.*
+
+![dhcp wireshark](images/19-dhcp-wireshark.png)
+
+*Filter: dhcp && dhcp.id == 0xa8e26758. The four DORA packets share one transaction ID. The Discover and Request leave from 0.0.0.0 (the client has no address yet) to 255.255.255.255 (broadcast, meaning everyone on the network), and the Offer and ACK come from the router.*
+
+![dhcp discover](images/20-dhcp-discover.png)
+
+*The Discover packet (Boot Request): all the client's IP fields are 0.0.0.0, the Broadcast flag is set, and the client sends its MAC address (redacted) plus options such as its host name and a Parameter Request List of the settings it wants.*
+
+![dhcp offer](images/21-dhcp-offer.png)
+
+*The Offer packet (Boot Reply): "Your (client) IP address" is the address the router is offering. The options carry the DHCP server identifier (the router), the lease time, the subnet mask, the router and the DNS server.*
+
+## 7. ARP
+
+ARP finds the MAC address (the hardware address of a network card) that belongs to an IP address on the local network. Devices on the same network deliver data by MAC address, so before the PC can talk to the router it asks: who has this IP?
+
+Command: `arp -d *` then `ping <router IP>`
+
+![arp clear cache](images/22-arp-clear-cache.png)
+
+*arp -d * clears the ARP cache, the table of IP-to-MAC pairs the PC remembers, so the PC has to ask again.*
+
+![arp ping router](images/23-arp-ping-router.png)
+
+*Pinging the router (192.168.x.1) forces the PC to look up the router's MAC address first. All four replies came back (0% loss) in 3-8 ms with TTL 64.*
+
+![arp wireshark](images/24-arp-wireshark.png)
+
+*Filter: arp. Packet 2515 is the request "Who has 192.168.x.1? Tell 192.168.x.101", sent to Broadcast (everyone). Packet 2516 is the reply from the router, "192.168.x.1 is at" its MAC address, sent only to the client. The ARP Probe packets for 169.254.24.241 were sent while the PC had no DHCP address after the release. MAC addresses are redacted.*
+
+![arp request](images/25-arp-request.png)
+
+*The ARP request in detail: Opcode 1 (request). The sender gives its own MAC and IP and asks about the Target IP (the router). The Target MAC is all zeros because that is the unknown it is asking for.*
+
+![arp reply](images/26-arp-reply.png)
+
+*The ARP reply: Opcode 2 (reply). The router, as the sender, now supplies its own MAC address in answer, and the target is the client that asked.*
+
 ## Key takeaways
 
+- DHCP gives a device its IP address, subnet mask, gateway and DNS server through the four-step DORA exchange, using broadcasts because the client has no address yet.
+- ARP maps an IP address to a MAC address on the local network: a broadcast question ("who has this IP?") and a direct answer ("it's at this MAC").
 - ICMP checks reachability and latency, and the TTL shows how many hops a packet has left.
 - DNS queries are visible on the network: PTR is a reverse lookup, A returns IPv4 addresses and AAAA returns IPv6 addresses.
 - Plain HTTP is fully readable on the wire, while HTTPS hides the content after the TLS handshake.
