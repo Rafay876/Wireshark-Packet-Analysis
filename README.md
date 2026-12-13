@@ -54,6 +54,20 @@ Command: `curl -4 -I http://example.com`
 
 *The response packet in detail: status code 200 (OK), Server: cloudflare, Content-Type text/html and Connection: keep-alive. Wireshark shows the reply arriving about 18 ms after the request.*
 
+### Login over plain HTTP
+
+When a login form is submitted over plain HTTP, the browser sends the username and password in the body of a POST request with no encryption, so anyone who can capture the traffic can read them. This demo runs only on the local machine (login_demo.py on 127.0.0.1:8080) and uses fake credentials.
+
+Command: `python login_demo.py`, then open `http://127.0.0.1:8080` and log in with fake details
+
+![login page](images/27-login-page.png)
+
+*The demo login page in the browser, served over plain HTTP. The password field shows dots, but that only hides it on screen, not on the network.*
+
+![login wireshark](images/28-login-wireshark.png)
+
+*Filter: http.request.method == POST, captured on the loopback interface (traffic that stays on the PC), so source and destination are both 127.0.0.1. Packet 30 is the POST /login request. The HTML Form URL Encoded section shows username = testuser and password = password1234 in readable text, because nothing encrypts it. Over HTTPS the same request would appear only as encrypted TLS Application Data.*
+
 ## 4. TCP
 
 TCP gives HTTP a reliable connection. It opens with a three-way handshake, tracks data with sequence and acknowledgment numbers, and closes with FIN packets. This capture is the same curl request as the HTTP step.
@@ -149,20 +163,6 @@ Command: `arp -d *` then `ping <router IP>`
 ![arp reply](images/26-arp-reply.png)
 
 *The ARP reply: Opcode 2 (reply). The router, as the sender, now supplies its own MAC address in answer, and the target is the client that asked.*
-
-## 8. HTTP login
-
-When a login form is submitted over plain HTTP, the browser sends the username and password in the body of a POST request with no encryption, so anyone who can capture the traffic can read them. This demo runs only on the local machine (login_demo.py on 127.0.0.1:8080) and uses fake credentials.
-
-Command: `python login_demo.py`, then open `http://127.0.0.1:8080` and log in with fake details
-
-![login page](images/27-login-page.png)
-
-*The demo login page in the browser, served over plain HTTP. The password field shows dots, but that only hides it on screen, not on the network.*
-
-![login wireshark](images/28-login-wireshark.png)
-
-*Filter: http.request.method == POST, captured on the loopback interface (traffic that stays on the PC), so source and destination are both 127.0.0.1. Packet 30 is the POST /login request. The HTML Form URL Encoded section shows username = testuser and password = password1234 in readable text, because nothing encrypts it. Over HTTPS the same request would appear only as encrypted TLS Application Data.*
 
 ## Key takeaways
 
